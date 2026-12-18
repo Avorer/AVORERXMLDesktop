@@ -76,7 +76,9 @@
         }
       ],
       "category": "Network",
-      "icon": "app/icons/icon-512.png"
+      "icon": "app/icons/icon-512.png",
+      "maintainer": "AVORERXML",
+      "desktopName": "AVORERXML"
     }
   }
 }
