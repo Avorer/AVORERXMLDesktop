@@ -24,9 +24,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - name: Получить исходный код
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Установить Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Установить зависимости
@@ -82,7 +82,7 @@ jobs:
 
       - name: Сохранить установщик Windows
         if: matrix.os == 'windows-latest'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.artifact }}
           path: download/AXML-Desktop-Windows-x64-Setup.exe
@@ -91,7 +91,7 @@ jobs:
 
       - name: Сохранить установщики macOS
         if: matrix.os == 'macos-latest'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.artifact }}
           path: download/*.dmg
@@ -100,7 +100,7 @@ jobs:
 
       - name: Сохранить установщики Linux
         if: matrix.os == 'ubuntu-latest'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.artifact }}
           path: |
