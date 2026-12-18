@@ -78,7 +78,8 @@
       "category": "Network",
       "icon": "app/icons/icon-512.png",
       "maintainer": "AVORERXML",
-      "desktopName": "AVORERXML"
+      "syncDesktopName": true
     }
-  }
+  },
+  "desktopName": "ru.avorerxml.desktop"
 }
