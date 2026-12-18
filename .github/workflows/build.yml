@@ -1,0 +1,43 @@
+name: Сборка AVORERXML Desktop
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Сборка ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            artifact: AVORERXML-Windows
+          - os: ubuntu-latest
+            artifact: AVORERXML-Linux
+          - os: macos-latest
+            artifact: AVORERXML-macOS
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Получить исходный код
+        uses: actions/checkout@v4
+      - name: Установить Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Установить зависимости
+        run: npm install
+      - name: Собрать приложение
+        run: npm run dist
+      - name: Сохранить установщики
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: release/*
+          if-no-files-found: error
+          retention-days: 14
