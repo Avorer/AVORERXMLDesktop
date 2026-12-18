@@ -53,11 +53,11 @@ function createTray() {
   if (tray) return;
   const icon = nativeImage.createFromPath(path.join(__dirname, "app", "icons", "icon-192.png"));
   tray = new Tray(icon);
-  tray.setToolTip("AVORERXML");
+  tray.setToolTip("AXML Desktop");
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: "Открыть AVORERXML", click: showWindow },
+    { label: "Открыть AXML Desktop", click: showWindow },
     { type: "separator" },
-    { label: "Закрыть AVORERXML", click: () => { quitting = true; app.quit(); } }
+    { label: "Закрыть AXML Desktop", click: () => { quitting = true; app.quit(); } }
   ]));
   tray.on("click", showWindow);
 }
@@ -70,7 +70,7 @@ function showMessageNotification(data) {
   const chatId = String(data.chatId);
   const sender = String(data.sender || "Новое сообщение").replace(/[\r\n]/g, " ").slice(0, 64);
   const chatName = String(data.chatName || "").replace(/[\r\n]/g, " ").slice(0, 80);
-  const notification = new Notification({ title: sender || "AVORERXML", body: chatName || "Новое сообщение" });
+  const notification = new Notification({ title: chatName || sender || "Новое сообщение", body: "" });
   let set = activeNotifications.get(chatId);
   if (!set) { set = new Set(); activeNotifications.set(chatId, set); }
   set.add(notification);
@@ -91,7 +91,7 @@ function dismissChatNotifications(chatId) {
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1180, height: 780, minWidth: 720, minHeight: 520, show: false,
-    autoHideMenuBar: true, backgroundColor: "#ffffff", title: "AVORERXML",
+    autoHideMenuBar: true, backgroundColor: "#ffffff", title: "AXML Desktop",
     icon: path.join(__dirname, "app", "icons", "icon-512.png"),
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
