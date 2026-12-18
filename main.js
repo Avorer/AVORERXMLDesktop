@@ -2,6 +2,7 @@ const { app, BrowserWindow, Tray, Menu, Notification, ipcMain, shell, nativeImag
 const path = require("node:path");
 
 const APP_ID = "ru.avorerxml.desktop";
+app.setName("AXML Desktop");
 const USER_DATA = path.join(app.getPath("appData"), "AVORERXMLDesktop");
 app.setPath("userData", USER_DATA);
 if (process.platform === "win32") app.setAppUserModelId(APP_ID);
