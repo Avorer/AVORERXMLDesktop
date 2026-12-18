@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Tray, Menu, Notification, ipcMain, shell, nativeImage } = require("electron");
+const { app, BrowserWindow, Tray, Menu, Notification, ipcMain, shell, nativeImage, session } = require("electron");
 const path = require("node:path");
 
 const APP_ID = "ru.avorerxml.desktop";
@@ -123,6 +123,15 @@ function createWindow() {
 if (hasLock) {
   app.on("second-instance", () => showWindow());
   app.whenReady().then(() => {
+    // Локальный renderer обращается к тому же API, что и официальный сайт.
+    // Для запросов только к API подставляем разрешённый Origin веб-клиента.
+    session.defaultSession.webRequest.onBeforeSendHeaders(
+      { urls: ["https://xm-api.avorerxml.ru/*", "wss://xm-api.avorerxml.ru/*"] },
+      (details, callback) => {
+        const requestHeaders = { ...details.requestHeaders, Origin: "https://xm.avorerxml.ru" };
+        callback({ requestHeaders });
+      }
+    );
     createTray();
     createWindow();
     app.on("activate", () => showWindow());
