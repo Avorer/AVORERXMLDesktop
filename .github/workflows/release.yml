@@ -14,9 +14,9 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Получить исходный код
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Установить Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Установить зависимости
@@ -33,7 +33,7 @@ jobs:
           if (-not $installer) { throw "Установщик Windows не найден" }
           Copy-Item $installer.FullName "dist-assets/AXML-Desktop-Windows-x64-Setup.exe"
       - name: Передать установщик в публикацию
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: release-windows
           path: dist-assets/AXML-Desktop-Windows-x64-Setup.exe
@@ -45,9 +45,9 @@ jobs:
     runs-on: macos-latest
     steps:
       - name: Получить исходный код
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Установить Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Установить зависимости
@@ -63,7 +63,7 @@ jobs:
           [ "$#" -eq 1 ] || { echo "Ожидался один универсальный DMG, найдено: $#"; exit 1; }
           cp "$1" dist-assets/AXML-Desktop-macOS-Universal.dmg
       - name: Передать установщик в публикацию
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: release-macos
           path: dist-assets/AXML-Desktop-macOS-Universal.dmg
@@ -75,9 +75,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Получить исходный код
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Установить Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Установить зависимости
@@ -95,7 +95,7 @@ jobs:
           [ -f "$1" ] || { echo "DEB-пакет не найден"; exit 1; }
           cp "$1" dist-assets/AXML-Desktop-Linux-x64.deb
       - name: Передать установщики в публикацию
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: release-linux
           path: dist-assets/*
@@ -108,13 +108,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Скачать установочные файлы
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: release-assets
           pattern: release-*
           merge-multiple: true
       - name: Опубликовать отдельные установщики без ZIP
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           name: AXML Desktop ${{ github.ref_name }}
           generate_release_notes: true
