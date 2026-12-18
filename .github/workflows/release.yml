@@ -22,6 +22,8 @@ jobs:
           node-version: 22
       - name: Установить зависимости
         run: npm install
+      - name: Создать значок Windows из логотипа
+        run: npm run make-icon
       - name: Собрать установщик
         run: npx electron-builder --win nsis --x64 --publish never
       - name: Подготовить единственный файл для скачивания
