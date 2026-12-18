@@ -1,0 +1,38 @@
+name: Публикация релиза AXML Desktop
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows-x64:
+    name: Установщик Windows 64-bit
+    runs-on: windows-latest
+    steps:
+      - name: Получить исходный код
+        uses: actions/checkout@v4
+      - name: Установить Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Установить зависимости
+        run: npm install
+      - name: Собрать установщик
+        run: npx electron-builder --win nsis --x64 --publish never
+      - name: Подготовить единственный файл для скачивания
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem release -Filter "*Setup*.exe" | Select-Object -First 1
+          if (-not $installer) { throw "Установщик NSIS не найден" }
+          Copy-Item $installer.FullName "release/AXML-Desktop-Windows-x64-Setup.exe"
+      - name: Опубликовать релиз
+        uses: softprops/action-gh-release@v2
+        with:
+          name: AXML Desktop ${{ github.ref_name }}
+          generate_release_notes: true
+          files: release/AXML-Desktop-Windows-x64-Setup.exe
