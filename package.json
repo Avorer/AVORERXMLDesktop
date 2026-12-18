@@ -1,7 +1,7 @@
 {
   "name": "avorerxml-desktop",
   "version": "1.0.0",
-  "description": "Официальное настольное приложение AVORERXML",
+  "description": "Официальное настольное приложение AXML Desktop",
   "main": "main.js",
   "author": "AVORERXML",
   "scripts": {
@@ -14,7 +14,7 @@
   },
   "build": {
     "appId": "ru.avorerxml.desktop",
-    "productName": "AVORERXML",
+    "productName": "AXML Desktop",
     "directories": {
       "output": "release"
     },
@@ -46,7 +46,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "AVORERXML"
+      "shortcutName": "AXML Desktop"
     },
     "mac": {
       "target": [
