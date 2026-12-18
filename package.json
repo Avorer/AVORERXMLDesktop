@@ -6,11 +6,13 @@
   "author": "AVORERXML",
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --publish never"
+    "dist": "electron-builder --publish never",
+    "make-icon": "node scripts/make-icon.js"
   },
   "devDependencies": {
     "electron": "^39.0.0",
-    "electron-builder": "^26.0.12"
+    "electron-builder": "^26.0.12",
+    "png-to-ico": "^2.1.0"
   },
   "build": {
     "appId": "ru.avorerxml.desktop",
@@ -38,7 +40,8 @@
             "x64"
           ]
         }
-      ]
+      ],
+      "icon": "app/icons/icon.ico"
     },
     "nsis": {
       "oneClick": false,
