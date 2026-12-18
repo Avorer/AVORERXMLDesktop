@@ -16,11 +16,11 @@ jobs:
       matrix:
         include:
           - os: windows-latest
-            artifact: AVORERXML-Windows
+            artifact: AXML-Desktop-Windows-x64
           - os: ubuntu-latest
-            artifact: AVORERXML-Linux
+            artifact: AXML-Desktop-Linux-x64
           - os: macos-latest
-            artifact: AVORERXML-macOS
+            artifact: AXML-Desktop-macOS
     runs-on: ${{ matrix.os }}
     steps:
       - name: Получить исходный код
@@ -35,7 +35,8 @@ jobs:
         run: npm run make-icon
       - name: Собрать приложение
         run: npm run dist
-      - name: Подготовить один установщик Windows x64
+
+      - name: Подготовить установщик Windows x64
         if: matrix.os == 'windows-latest'
         shell: pwsh
         run: |
@@ -43,19 +44,67 @@ jobs:
           $installer = Get-ChildItem release -Filter "*Setup*.exe" | Select-Object -First 1
           if (-not $installer) { throw "Установщик Windows не найден" }
           Copy-Item $installer.FullName "download/AXML-Desktop-Windows-x64-Setup.exe"
+
+      - name: Подготовить установщики macOS
+        if: matrix.os == 'macos-latest'
+        shell: bash
+        run: |
+          mkdir -p download
+          shopt -s nullglob
+          files=(release/*.dmg)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "Установщики DMG не найдены"
+            exit 1
+          fi
+          for file in "${files[@]}"; do
+            cp "$file" download/
+          done
+          echo "Подготовлено DMG-файлов: ${#files[@]}"
+
+      - name: Подготовить установщики Linux x64
+        if: matrix.os == 'ubuntu-latest'
+        shell: bash
+        run: |
+          mkdir -p download
+          shopt -s nullglob
+          appimages=(release/*.AppImage)
+          debs=(release/*.deb)
+          if [ "${#appimages[@]}" -ne 1 ]; then
+            echo "Ожидался один AppImage, найдено: ${#appimages[@]}"
+            exit 1
+          fi
+          if [ "${#debs[@]}" -ne 1 ]; then
+            echo "Ожидался один DEB-пакет, найдено: ${#debs[@]}"
+            exit 1
+          fi
+          cp "${appimages[0]}" download/AXML-Desktop-Linux-x64.AppImage
+          cp "${debs[0]}" download/AXML-Desktop-Linux-x64.deb
+
       - name: Сохранить установщик Windows
         if: matrix.os == 'windows-latest'
         uses: actions/upload-artifact@v4
         with:
-          name: AXML-Desktop-Windows-x64
+          name: ${{ matrix.artifact }}
           path: download/AXML-Desktop-Windows-x64-Setup.exe
           if-no-files-found: error
           retention-days: 14
-      - name: Сохранить сборки Linux и macOS
-        if: matrix.os != 'windows-latest'
+
+      - name: Сохранить установщики macOS
+        if: matrix.os == 'macos-latest'
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
-          path: release/*
+          path: download/*.dmg
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Сохранить установщики Linux
+        if: matrix.os == 'ubuntu-latest'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: |
+            download/AXML-Desktop-Linux-x64.AppImage
+            download/AXML-Desktop-Linux-x64.deb
           if-no-files-found: error
           retention-days: 14
