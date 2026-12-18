@@ -1,6 +1,6 @@
 {
   "name": "avorerxml-desktop",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Официальное настольное приложение AXML Desktop",
   "main": "main.js",
   "author": "AVORERXML",
@@ -23,6 +23,8 @@
     "files": [
       "main.js",
       "preload.js",
+      "toast.html",
+      "toast-preload.js",
       "app/**/*"
     ],
     "asar": true,

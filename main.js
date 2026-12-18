@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Tray, Menu, Notification, ipcMain, shell, nativeImage, session } = require("electron");
+const { app, BrowserWindow, Tray, Menu, Notification, ipcMain, shell, nativeImage, session, clipboard, nativeTheme, screen } = require("electron");
 const path = require("node:path");
 
 const APP_ID = "ru.avorerxml.desktop";
@@ -66,12 +66,70 @@ function hideToTray() {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.hide();
   createTray();
 }
+const TOAST_W = 360, TOAST_H = 92, TOAST_GAP = 4, TOAST_MAX = 4, TOAST_TTL = 7000;
+const toasts = [];
+function layoutToasts() {
+  const area = screen.getPrimaryDisplay().workArea;
+  let y = area.y + area.height;
+  for (let i = toasts.length - 1; i >= 0; i--) {
+    const t = toasts[i];
+    if (t.win.isDestroyed()) continue;
+    y -= TOAST_H + TOAST_GAP;
+    t.win.setBounds({ x: area.x + area.width - TOAST_W, y, width: TOAST_W, height: TOAST_H });
+  }
+}
+function closeToast(t) {
+  clearTimeout(t.timer);
+  const i = toasts.indexOf(t);
+  if (i >= 0) toasts.splice(i, 1);
+  if (!t.win.isDestroyed()) t.win.destroy();
+  layoutToasts();
+}
+function armToast(t) {
+  clearTimeout(t.timer);
+  t.timer = setTimeout(() => closeToast(t), TOAST_TTL);
+}
+function toastOf(event) { return toasts.find(t => !t.win.isDestroyed() && t.win.webContents === event.sender); }
 function showMessageNotification(data) {
-  if (!Notification.isSupported()) return;
   const chatId = String(data.chatId);
-  const sender = String(data.sender || "Новое сообщение").replace(/[\r\n]/g, " ").slice(0, 64);
-  const chatName = String(data.chatName || "").replace(/[\r\n]/g, " ").slice(0, 80);
-  const notification = new Notification({ title: chatName || sender || "Новое сообщение", body: "" });
+  const clean = (v, n) => String(v || "").replace(/[\r\n]+/g, " ").trim().slice(0, n);
+  const sender = clean(data.sender, 64), chatName = clean(data.chatName, 80), text = clean(data.text, 240);
+  const title = chatName || sender || "AXML";
+  const body = text ? (chatName && sender ? sender + ": " + text : text) : "Новое сообщение";
+  if (data.flash !== false && mainWindow && !mainWindow.isDestroyed() && !mainWindow.isFocused()) {
+    try { mainWindow.flashFrame(true); } catch (_) {}
+  }
+  try {
+    for (const old of toasts.filter(t => t.chatId === chatId)) closeToast(old);
+    while (toasts.length >= TOAST_MAX) closeToast(toasts[0]);
+    const win = new BrowserWindow({
+      width: TOAST_W, height: TOAST_H, show: false, frame: false, transparent: true, resizable: false,
+      movable: false, minimizable: false, maximizable: false, skipTaskbar: true, focusable: false, alwaysOnTop: true,
+      hasShadow: false, fullscreenable: false,
+      webPreferences: { preload: path.join(__dirname, "toast-preload.js"), contextIsolation: true, nodeIntegration: false, sandbox: true }
+    });
+    const t = { win, chatId, timer: null };
+    toasts.push(t);
+    win.setAlwaysOnTop(true, "screen-saver");
+    win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+    win.webContents.on("will-navigate", event => event.preventDefault());
+    win.on("closed", () => { const i = toasts.indexOf(t); if (i >= 0) { clearTimeout(t.timer); toasts.splice(i, 1); layoutToasts(); } });
+    win.webContents.once("did-finish-load", () => {
+      if (win.isDestroyed()) return;
+      win.webContents.send("toast:data", { title, body, dark: nativeTheme.shouldUseDarkColors });
+      layoutToasts();
+      win.showInactive();
+      armToast(t);
+    });
+    win.loadFile(path.join(__dirname, "toast.html")).catch(error => { log("Не удалось показать уведомление: " + error); closeToast(t); });
+  } catch (error) {
+    log("Уведомление: " + error);
+    fallbackNotification(chatId, title, body);
+  }
+}
+function fallbackNotification(chatId, title, body) {
+  if (!Notification.isSupported()) return;
+  const notification = new Notification({ title, body });
   let set = activeNotifications.get(chatId);
   if (!set) { set = new Set(); activeNotifications.set(chatId, set); }
   set.add(notification);
@@ -84,6 +142,7 @@ function showMessageNotification(data) {
 }
 function dismissChatNotifications(chatId) {
   const key = String(chatId);
+  for (const t of toasts.filter(x => x.chatId === key)) closeToast(t);
   const set = activeNotifications.get(key);
   if (!set) return;
   for (const notification of set) { try { notification.close(); } catch (_) {} }
@@ -117,6 +176,7 @@ function createWindow() {
   mainWindow.on("close", event => {
     if (!quitting) { event.preventDefault(); hideToTray(); }
   });
+  mainWindow.on("focus", () => { try { mainWindow.flashFrame(false); } catch (_) {} });
   mainWindow.on("closed", () => { mainWindow = null; readyToShow = false; });
   mainWindow.loadFile(path.join(__dirname, "app", "index.html")).catch(error => log("Не удалось открыть интерфейс: " + error));
 }
@@ -144,6 +204,11 @@ ipcMain.on("avorerxml:renderer-message", (event, payload) => {
     showMessageNotification(payload);
   } else if (payload.type === "avorerxml-dismiss-chat-notifications" && payload.chatId !== undefined && payload.chatId !== null) {
     dismissChatNotifications(payload.chatId);
+  } else if (payload.type === "avorerxml-copy-image" && typeof payload.dataUrl === "string" && /^data:image\/(png|jpeg|webp|gif);base64,/.test(payload.dataUrl) && payload.dataUrl.length < 60 * 1024 * 1024) {
+    try {
+      const image = nativeImage.createFromDataURL(payload.dataUrl);
+      if (!image.isEmpty()) clipboard.writeImage(image);
+    } catch (error) { log("Копирование фото: " + error); }
   } else if (payload.type === "avorerxml-log" && typeof payload.message === "string") {
     log(payload.message.slice(0, 500));
   }
@@ -152,6 +217,10 @@ app.on("before-quit", () => {
   quitting = true;
   for (const set of activeNotifications.values()) for (const notification of set) { try { notification.close(); } catch (_) {} }
   activeNotifications.clear();
+  for (const t of toasts.slice()) closeToast(t);
   if (tray) { tray.destroy(); tray = null; }
 });
 app.on("window-all-closed", () => {});
+ipcMain.on("toast:click", event => { const t = toastOf(event); if (t) { const id = t.chatId; closeToast(t); openChat(id); } });
+ipcMain.on("toast:close", event => { const t = toastOf(event); if (t) closeToast(t); });
+ipcMain.on("toast:hover", (event, on) => { const t = toastOf(event); if (!t) return; if (on) clearTimeout(t.timer); else armToast(t); });

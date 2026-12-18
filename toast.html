@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; -webkit-user-select: none; user-select: none; }
+  #card { position: absolute; left: 6px; top: 6px; right: 6px; bottom: 6px; box-sizing: border-box; display: flex; align-items: center; padding: 10px 34px 10px 12px; border-radius: 14px; background: #ffffff; color: #101418; border: 1px solid rgba(0,0,0,.08); box-shadow: 0 6px 22px rgba(0,0,0,.28); cursor: pointer; opacity: 0; transform: translateX(24px); transition: opacity .18s ease, transform .18s ease; }
+  #card.show { opacity: 1; transform: none; }
+  .dark #card { background: #1c2128; color: #eef2f6; border-color: rgba(255,255,255,.1); }
+  #ava { flex: 0 0 auto; width: 44px; height: 44px; border-radius: 50%; margin-right: 12px; color: #fff; font-size: 19px; font-weight: 600; text-align: center; line-height: 44px; background: #3390ec; }
+  #txt { flex: 1 1 auto; min-width: 0; }
+  #title { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #body { margin-top: 2px; font-size: 13px; line-height: 17px; max-height: 34px; overflow: hidden; color: #55606c; word-break: break-word; }
+  .dark #body { color: #a7b2be; }
+  #x { position: absolute; top: 6px; right: 8px; width: 22px; height: 22px; border: 0; border-radius: 50%; background: transparent; color: #8a94a0; font-size: 16px; line-height: 22px; text-align: center; cursor: pointer; padding: 0; }
+  #x:hover { background: rgba(128,128,128,.2); }
+</style>
+</head>
+<body>
+<div id="card"><div id="ava"></div><div id="txt"><div id="title"></div><div id="body"></div></div><button id="x" type="button" title="Закрыть">&times;</button></div>
+<script>
+(function () {
+  var card = document.getElementById("card");
+  var colors = ["#3390ec", "#e0556a", "#e5a128", "#3fb36b", "#8a63d2", "#2bb5b8", "#d9693f"];
+  window.axmlToast.onData(function (d) {
+    var title = d.title || "AXML";
+    var h = 0, i;
+    for (i = 0; i < title.length; i++) h = (h * 31 + title.charCodeAt(i)) % 997;
+    document.documentElement.className = d.dark ? "dark" : "";
+    document.getElementById("ava").style.background = colors[h % colors.length];
+    document.getElementById("ava").textContent = (Array.from(title)[0] || "A").toUpperCase();
+    document.getElementById("title").textContent = title;
+    document.getElementById("body").textContent = d.body || "";
+    setTimeout(function () { card.className = "show"; }, 10);
+  });
+  card.addEventListener("click", function () { window.axmlToast.click(); });
+  document.getElementById("x").addEventListener("click", function (e) { e.stopPropagation(); window.axmlToast.close(); });
+  card.addEventListener("mouseenter", function () { window.axmlToast.hover(true); });
+  card.addEventListener("mouseleave", function () { window.axmlToast.hover(false); });
+}());
+</script>
+</body>
+</html>
