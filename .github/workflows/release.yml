@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   windows-x64:
-    name: Установщик Windows 64-bit
+    name: Установщик Windows x64
     runs-on: windows-latest
     steps:
       - name: Получить исходный код
@@ -25,15 +25,97 @@ jobs:
         run: npm run make-icon
       - name: Собрать установщик
         run: npx electron-builder --win nsis --x64 --publish never
-      - name: Подготовить единственный файл для скачивания
+      - name: Подготовить установщик
         shell: pwsh
         run: |
+          New-Item -ItemType Directory -Force -Path dist-assets | Out-Null
           $installer = Get-ChildItem release -Filter "*Setup*.exe" | Select-Object -First 1
-          if (-not $installer) { throw "Установщик NSIS не найден" }
-          Copy-Item $installer.FullName "release/AXML-Desktop-Windows-x64-Setup.exe"
-      - name: Опубликовать релиз
+          if (-not $installer) { throw "Установщик Windows не найден" }
+          Copy-Item $installer.FullName "dist-assets/AXML-Desktop-Windows-x64-Setup.exe"
+      - name: Передать установщик в публикацию
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: dist-assets/AXML-Desktop-Windows-x64-Setup.exe
+          if-no-files-found: error
+          retention-days: 1
+
+  macos-universal:
+    name: Установщик macOS Universal
+    runs-on: macos-latest
+    steps:
+      - name: Получить исходный код
+        uses: actions/checkout@v4
+      - name: Установить Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Установить зависимости
+        run: npm install
+      - name: Собрать универсальный DMG
+        run: npx electron-builder --mac dmg --universal --publish never
+      - name: Подготовить установщик
+        shell: bash
+        run: |
+          mkdir -p dist-assets
+          set -- release/*.dmg
+          [ -f "$1" ] || { echo "Установщик DMG не найден"; exit 1; }
+          [ "$#" -eq 1 ] || { echo "Ожидался один универсальный DMG, найдено: $#"; exit 1; }
+          cp "$1" dist-assets/AXML-Desktop-macOS-Universal.dmg
+      - name: Передать установщик в публикацию
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-macos
+          path: dist-assets/AXML-Desktop-macOS-Universal.dmg
+          if-no-files-found: error
+          retention-days: 1
+
+  linux-x64:
+    name: Установщики Linux x64
+    runs-on: ubuntu-latest
+    steps:
+      - name: Получить исходный код
+        uses: actions/checkout@v4
+      - name: Установить Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Установить зависимости
+        run: npm install
+      - name: Собрать AppImage и DEB
+        run: npx electron-builder --linux AppImage deb --x64 --publish never
+      - name: Подготовить установщики
+        shell: bash
+        run: |
+          mkdir -p dist-assets
+          set -- release/*.AppImage
+          [ -f "$1" ] || { echo "AppImage не найден"; exit 1; }
+          cp "$1" dist-assets/AXML-Desktop-Linux-x64.AppImage
+          set -- release/*.deb
+          [ -f "$1" ] || { echo "DEB-пакет не найден"; exit 1; }
+          cp "$1" dist-assets/AXML-Desktop-Linux-x64.deb
+      - name: Передать установщики в публикацию
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-linux
+          path: dist-assets/*
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Опубликовать релиз
+    needs: [windows-x64, macos-universal, linux-x64]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Скачать установочные файлы
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          pattern: release-*
+          merge-multiple: true
+      - name: Опубликовать отдельные установщики без ZIP
         uses: softprops/action-gh-release@v2
         with:
           name: AXML Desktop ${{ github.ref_name }}
           generate_release_notes: true
-          files: release/AXML-Desktop-Windows-x64-Setup.exe
+          files: release-assets/*
