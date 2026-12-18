@@ -1013,7 +1013,10 @@
     if (!message || !message.from || message.from === myLogin || !window.AvorerPush) return;
     // Не показываем системное уведомление, если этот чат уже открыт в AXML,
     // даже когда окно приложения временно не находится в фокусе.
-    if (currentChat && String(currentChat.id) === String(message.chatId)) return;
+    // Подавляем уведомление только пока чат действительно виден в активном окне.
+    // При скрытии в трей или сворачивании уведомления должны приходить.
+    var chatIsVisible = !document.hidden && (!document.hasFocus || document.hasFocus());
+    if (chatIsVisible && currentChat && String(currentChat.id) === String(message.chatId)) return;
     var sender = String(message.from);
     if (sender.toLowerCase() === "axmlai") sender = "ИИ Асистент";
     window.AvorerPush.notifyDesktop({
