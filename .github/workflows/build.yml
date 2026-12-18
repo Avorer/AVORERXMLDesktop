@@ -35,7 +35,24 @@ jobs:
         run: npm run make-icon
       - name: Собрать приложение
         run: npm run dist
-      - name: Сохранить установщики
+      - name: Подготовить один установщик Windows x64
+        if: matrix.os == 'windows-latest'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path download | Out-Null
+          $installer = Get-ChildItem release -Filter "*Setup*.exe" | Select-Object -First 1
+          if (-not $installer) { throw "Установщик Windows не найден" }
+          Copy-Item $installer.FullName "download/AXML-Desktop-Windows-x64-Setup.exe"
+      - name: Сохранить установщик Windows
+        if: matrix.os == 'windows-latest'
+        uses: actions/upload-artifact@v4
+        with:
+          name: AXML-Desktop-Windows-x64
+          path: download/AXML-Desktop-Windows-x64-Setup.exe
+          if-no-files-found: error
+          retention-days: 14
+      - name: Сохранить сборки Linux и macOS
+        if: matrix.os != 'windows-latest'
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
