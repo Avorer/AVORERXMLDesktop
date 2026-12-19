@@ -6,6 +6,10 @@
   html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; -webkit-user-select: none; user-select: none; }
   #card { position: absolute; left: 6px; top: 6px; right: 6px; bottom: 6px; box-sizing: border-box; display: flex; align-items: center; padding: 10px 34px 10px 12px; border-radius: 14px; background: #ffffff; color: #101418; border: 1px solid rgba(0,0,0,.08); box-shadow: 0 6px 22px rgba(0,0,0,.28); cursor: pointer; opacity: 0; transform: translateX(24px); transition: opacity .18s ease, transform .18s ease; }
   #card.show { opacity: 1; transform: none; }
+  .left #card { transform: translateX(-24px); }
+  .left #card.show { transform: none; }
+  #ava.ai { background: #7b72e9; background: linear-gradient(to bottom, #a79bf5, #6c61df); }
+  #ava svg { display: block; width: 24px; height: 24px; margin: 10px; fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .dark #card { background: #1c2128; color: #eef2f6; border-color: rgba(255,255,255,.1); }
   #ava { flex: 0 0 auto; width: 44px; height: 44px; border-radius: 50%; margin-right: 12px; color: #fff; font-size: 19px; font-weight: 600; text-align: center; line-height: 44px; background: #3390ec; }
   #txt { flex: 1 1 auto; min-width: 0; }
@@ -26,13 +30,17 @@
     var title = d.title || "AXML";
     var h = 0, i;
     for (i = 0; i < title.length; i++) h = (h * 31 + title.charCodeAt(i)) % 997;
-    document.documentElement.className = d.dark ? "dark" : "";
+    document.documentElement.className = (d.dark ? "dark" : "") + (d.left ? " left" : "");
     document.getElementById("ava").style.background = colors[h % colors.length];
     var ava = document.getElementById("ava");
     ava.textContent = (Array.from(title)[0] || "A").toUpperCase();
     ava.style.backgroundImage = d.avatar ? "url(" + d.avatar + ")" : "none";
     ava.style.backgroundSize = "cover";
     if (d.avatar) ava.textContent = "";
+    if (d.ai) {
+      ava.className = "ai"; ava.textContent = ""; ava.style.backgroundImage = ""; ava.style.background = "";
+      ava.innerHTML = '<svg viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 8V5"/><circle cx="12" cy="4" r="1"/><circle cx="9" cy="13" r="1"/><circle cx="15" cy="13" r="1"/><path d="M9.5 16.5h5M2 13v2M22 13v2"/></svg>';
+    }
     document.getElementById("title").textContent = title;
     document.getElementById("body").textContent = d.body || "";
     setTimeout(function () { card.className = "show"; }, 10);

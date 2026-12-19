@@ -68,17 +68,42 @@ function hideToTray() {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.hide();
   createTray();
 }
-const TOAST_W = 360, TOAST_H = 92, TOAST_GAP = 4, TOAST_MAX = 4, TOAST_TTL = 7000;
+const TOAST_W = 360, TOAST_H = 92, TOAST_GAP = 4, TOAST_TTL = 7000;
+const CORNERS = ["tl", "tr", "bl", "br"];
+let toastPrefs = { corner: "br", count: 3 };
 const toasts = [];
+function toastPrefsFile() { return path.join(USER_DATA, "toast-settings.json"); }
+function loadToastPrefs() {
+  try {
+    const data = JSON.parse(require("node:fs").readFileSync(toastPrefsFile(), "utf8"));
+    if (CORNERS.includes(data.corner)) toastPrefs.corner = data.corner;
+    if (Number.isInteger(data.count) && data.count >= 1 && data.count <= 5) toastPrefs.count = data.count;
+  } catch (_) {}
+}
+function saveToastPrefs() {
+  try { require("node:fs").writeFileSync(toastPrefsFile(), JSON.stringify(toastPrefs)); } catch (error) { log("Настройки уведомлений: " + error); }
+}
+function publishToastPrefs() { sendToRenderer({ type: "avorerxml-toast-settings", corner: toastPrefs.corner, count: toastPrefs.count }); }
+// Окна ставятся в выбранный угол основного экрана: сверху вниз в верхних углах, снизу вверх — в нижних; новые — ближе к углу
 function layoutToasts() {
   const area = screen.getPrimaryDisplay().workArea;
-  let y = area.y + area.height;
+  const top = toastPrefs.corner[0] === "t", left = toastPrefs.corner[1] === "l";
+  const x = left ? area.x : area.x + area.width - TOAST_W;
+  let y = top ? area.y : area.y + area.height;
   for (let i = toasts.length - 1; i >= 0; i--) {
     const t = toasts[i];
     if (t.win.isDestroyed()) continue;
-    y -= TOAST_H + TOAST_GAP;
-    t.win.setBounds({ x: area.x + area.width - TOAST_W, y, width: TOAST_W, height: TOAST_H });
+    if (top) { t.win.setBounds({ x, y, width: TOAST_W, height: TOAST_H }); y += TOAST_H + TOAST_GAP; }
+    else { y -= TOAST_H + TOAST_GAP; t.win.setBounds({ x, y, width: TOAST_W, height: TOAST_H }); }
   }
+}
+function setToastPrefs(corner, count) {
+  if (CORNERS.includes(corner)) toastPrefs.corner = corner;
+  if (Number.isInteger(count) && count >= 1 && count <= 5) toastPrefs.count = count;
+  saveToastPrefs();
+  while (toasts.length > toastPrefs.count) closeToast(toasts[0]);
+  layoutToasts();
+  showMessageNotification({ chatId: "demo", sender: "AXML", text: "Так будут выглядеть уведомления", flash: false, demo: true });
 }
 function closeToast(t) {
   clearTimeout(t.timer);
@@ -96,6 +121,7 @@ function showMessageNotification(data) {
   const chatId = String(data.chatId);
   const clean = (v, n) => String(v || "").replace(/[\r\n]+/g, " ").trim().slice(0, n);
   const avatar = typeof data.avatar === "string" && /^data:image\/(jpeg|png);base64,/.test(data.avatar) && data.avatar.length < 60000 ? data.avatar : "";
+  const ai = data.ai === true;
   const sender = clean(data.sender, 64), chatName = clean(data.chatName, 80), text = clean(data.text, 240);
   const title = chatName || sender || "AXML";
   const body = text ? (chatName && sender ? sender + ": " + text : text) : "Новое сообщение";
@@ -104,14 +130,14 @@ function showMessageNotification(data) {
   }
   try {
     for (const old of toasts.filter(t => t.chatId === chatId)) closeToast(old);
-    while (toasts.length >= TOAST_MAX) closeToast(toasts[0]);
+    while (toasts.length >= toastPrefs.count) closeToast(toasts[0]);
     const win = new BrowserWindow({
       width: TOAST_W, height: TOAST_H, show: false, frame: false, transparent: true, resizable: false,
       movable: false, minimizable: false, maximizable: false, skipTaskbar: true, focusable: false, alwaysOnTop: true,
       hasShadow: false, fullscreenable: false,
       webPreferences: { preload: path.join(__dirname, "toast-preload.js"), contextIsolation: true, nodeIntegration: false, sandbox: true }
     });
-    const t = { win, chatId, timer: null };
+    const t = { win, chatId, timer: null, demo: data.demo === true };
     toasts.push(t);
     win.setAlwaysOnTop(true, "screen-saver");
     win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
@@ -119,7 +145,7 @@ function showMessageNotification(data) {
     win.on("closed", () => { const i = toasts.indexOf(t); if (i >= 0) { clearTimeout(t.timer); toasts.splice(i, 1); layoutToasts(); } });
     win.webContents.once("did-finish-load", () => {
       if (win.isDestroyed()) return;
-      win.webContents.send("toast:data", { title, body, avatar, dark: nativeTheme.shouldUseDarkColors });
+      win.webContents.send("toast:data", { title, body, avatar, ai, left: toastPrefs.corner[1] === "l", dark: nativeTheme.shouldUseDarkColors });
       layoutToasts();
       win.showInactive();
       armToast(t);
@@ -216,6 +242,7 @@ function createWindow() {
 if (hasLock) {
   app.on("second-instance", () => showWindow());
   app.whenReady().then(async () => {
+    loadToastPrefs();
     // Локальный renderer обращается к тому же API, что и официальный сайт.
     // Для запросов только к API подставляем разрешённый Origin веб-клиента.
     session.defaultSession.webRequest.onBeforeSendHeaders(
@@ -239,6 +266,28 @@ if (hasLock) {
     app.on("activate", () => showWindow());
   }).catch(error => log("Ошибка запуска: " + error));
 }
+// Картинка в буфер обмена. На Windows кладём её средствами самой системы (классический растровый формат):
+// так она попадает и в историю буфера (Win+V), и во все программы; обычный writeImage остаётся запасным вариантом.
+function copyImageToClipboard(dataUrl) {
+  let image;
+  try { image = nativeImage.createFromDataURL(dataUrl); } catch (error) { log("Копирование фото: " + error); return; }
+  if (!image || image.isEmpty()) return;
+  const fallback = () => { try { clipboard.writeImage(image); } catch (error) { log("Копирование фото: " + error); } };
+  if (process.platform !== "win32") { fallback(); return; }
+  const fs = require("node:fs"), os = require("node:os");
+  const file = path.join(os.tmpdir(), "axml-clip-" + process.pid + "-" + Date.now() + ".png");
+  try { fs.writeFileSync(file, image.toPNG()); } catch (error) { log("Копирование фото: " + error); fallback(); return; }
+  const script = "Add-Type -AssemblyName System.Windows.Forms; Add-Type -AssemblyName System.Drawing; " +
+    "$p = '" + file.replace(/'/g, "''") + "'; $src = [System.Drawing.Image]::FromFile($p); " +
+    "$bmp = New-Object System.Drawing.Bitmap($src.Width, $src.Height, [System.Drawing.Imaging.PixelFormat]::Format24bppRgb); " +
+    "$g = [System.Drawing.Graphics]::FromImage($bmp); $g.Clear([System.Drawing.Color]::White); $g.DrawImage($src, 0, 0, $src.Width, $src.Height); $g.Dispose(); $src.Dispose(); " +
+    "[System.Windows.Forms.Clipboard]::SetImage($bmp); $bmp.Dispose()";
+  require("node:child_process").execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-STA", "-WindowStyle", "Hidden", "-Command", script],
+    { timeout: 15000, windowsHide: true }, error => {
+      try { fs.unlinkSync(file); } catch (_) {}
+      if (error) { log("Копирование фото через систему не удалось: " + error); fallback(); }
+    });
+}
 ipcMain.on("avorerxml:renderer-message", (event, payload) => {
   if (!mainWindow || event.sender !== mainWindow.webContents || !payload || typeof payload !== "object") return;
   if (payload.type === "avorerxml-notification" && typeof payload.sender === "string" && payload.chatId !== undefined && payload.chatId !== null) {
@@ -246,10 +295,11 @@ ipcMain.on("avorerxml:renderer-message", (event, payload) => {
   } else if (payload.type === "avorerxml-dismiss-chat-notifications" && payload.chatId !== undefined && payload.chatId !== null) {
     dismissChatNotifications(payload.chatId);
   } else if (payload.type === "avorerxml-copy-image" && typeof payload.dataUrl === "string" && /^data:image\/(png|jpeg|webp|gif);base64,/.test(payload.dataUrl) && payload.dataUrl.length < 60 * 1024 * 1024) {
-    try {
-      const image = nativeImage.createFromDataURL(payload.dataUrl);
-      if (!image.isEmpty()) clipboard.writeImage(image);
-    } catch (error) { log("Копирование фото: " + error); }
+    copyImageToClipboard(payload.dataUrl);
+  } else if (payload.type === "avorerxml-toast-settings-get") {
+    publishToastPrefs();
+  } else if (payload.type === "avorerxml-toast-settings-set") {
+    setToastPrefs(payload.corner, payload.count);
   } else if (payload.type === "avorerxml-update-state-get" && updater) {
     updater.publish();
   } else if (payload.type === "avorerxml-update-check" && updater) {
@@ -271,6 +321,6 @@ app.on("before-quit", () => {
   if (tray) { tray.destroy(); tray = null; }
 });
 app.on("window-all-closed", () => {});
-ipcMain.on("toast:click", event => { const t = toastOf(event); if (t) { const id = t.chatId; closeToast(t); openChat(id); } });
+ipcMain.on("toast:click", event => { const t = toastOf(event); if (t) { const id = t.chatId; const demo = t.demo; closeToast(t); if (!demo) openChat(id); } });
 ipcMain.on("toast:close", event => { const t = toastOf(event); if (t) closeToast(t); });
 ipcMain.on("toast:hover", (event, on) => { const t = toastOf(event); if (!t) return; if (on) clearTimeout(t.timer); else armToast(t); });
