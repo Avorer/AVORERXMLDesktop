@@ -16,17 +16,11 @@
     if (state.status === "checking") return "Проверяем обновления…";
     if (state.status === "none") return "У вас последняя версия.";
     if (state.status === "available") return "Доступна новая версия " + state.version + ".";
-    if (state.status === "downloading") return "Скачиваем версию " + state.version + "…";
-    if (state.status === "ready") return "Версия " + state.version + " скачана и готова к установке.";
-    if (state.status === "installing") return "Запускаем установку…";
+    if (state.status === "downloading") return "Загружаем обновление " + state.version + "…";
+    if (state.status === "ready") return "Обновление " + state.version + " готово. Перезагрузите приложение, чтобы завершить установку.";
+    if (state.status === "installing") return "Перезагрузка…";
     if (state.status === "error") return state.error || "Не удалось проверить обновления.";
     return "Нажмите «Проверить обновления».";
-  }
-  function installHint() {
-    var ua = String(navigator.userAgent || "");
-    if (/Windows/i.test(ua)) return "Откроется установщик, приложение закроется на время установки.";
-    if (/Mac/i.test(ua)) return "Откроется образ диска: перетащите AXML Desktop в «Программы».";
-    return "Приложение обновится и перезапустится. Для пакета .deb откроется программа установки.";
   }
   function view() {
     var h = '<div class="upd-line">Установлена версия <b>' + esc(state.current || "—") + '</b></div><div class="upd-status' + (state.status === "error" ? " upd-err" : "") + '">' + esc(statusText()) + '</div>';
@@ -34,11 +28,11 @@
       if (state.notes) h += '<div class="upd-notes-title">Что нового</div><div class="upd-notes">' + esc(state.notes) + '</div>';
     }
     if (state.status === "downloading") h += '<div class="upd-bar"><div class="upd-bar-fill" style="width:' + state.progress + '%"></div></div><div class="upd-pct">' + state.progress + '%</div>';
-    if (state.status === "available") h += '<button id="updGo" class="primary-button full" type="button">Скачать и установить</button>';
-    if (state.status === "ready") h += '<div class="upd-hint">' + esc(installHint()) + '</div><button id="updInstall" class="primary-button full" type="button">Установить сейчас</button>';
+    if (state.status === "available") h += '<button id="updGo" class="primary-button full" type="button">Обновить</button>';
+    if (state.status === "ready") h += '<button id="updInstall" class="primary-button full" type="button">Перезагрузить</button>';
     if (state.status === "none" || state.status === "error" || state.status === "idle") h += '<button id="updCheck" class="primary-button full" type="button">Проверить обновления</button>';
-    if (state.status === "available" && state.error) h += '<div class="upd-status upd-err">' + esc(state.error) + '</div>';
-    h += '<button id="updBack" class="outline-button full" type="button">Назад</button>';
+    if ((state.status === "available" || state.status === "ready") && state.error) h += '<div class="upd-status upd-err">' + esc(state.error) + '</div>';
+    if (state.status !== "installing") h += '<button id="updBack" class="outline-button full" type="button">Назад</button>';
     return h;
   }
   function bind() {
