@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; padding: 0; overflow: hidden; background: transparent; font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; -webkit-user-select: none; user-select: none; }
+  #card { position: absolute; left: 0; top: 0; right: 0; bottom: 0; box-sizing: border-box; padding: 22px 24px; border-radius: 16px; background: #17212b; color: #f1f5f9; border: 1px solid rgba(255,255,255,.1); text-align: center; -webkit-app-region: drag; }
+  .light #card { background: #fff; color: #17212b; border-color: rgba(0,0,0,.1); }
+  #logo { width: 46px; height: 46px; margin: 0 auto 10px; border-radius: 50%; background: #3390ec; color: #fff; font-size: 17px; font-weight: 700; line-height: 46px; }
+  #t { font-size: 16px; font-weight: 600; }
+  #bar { height: 6px; margin: 14px 4px 0; overflow: hidden; border-radius: 3px; background: rgba(127,127,127,.3); }
+  #fill { height: 100%; width: 0; border-radius: 3px; background: #3ecf6e; transition: width .2s; }
+  #fill.busy { width: 40%; animation: slide 1.1s ease-in-out infinite alternate; }
+  @keyframes slide { from { margin-left: 0; } to { margin-left: 60%; } }
+</style>
+</head>
+<body>
+<div id="card"><div id="logo">AX</div><div id="t">Обновление</div><div id="bar"><div id="fill" class="busy"></div></div></div>
+<script>
+(function () {
+  var fill = document.getElementById("fill");
+  window.axmlSplash.onData(function (d) {
+    document.documentElement.className = d.dark ? "" : "light";
+    document.getElementById("t").textContent = d.text || "Обновление";
+    if (d.progress >= 0) { fill.className = ""; fill.style.width = d.progress + "%"; }
+    else { fill.style.width = ""; fill.className = "busy"; }
+  });
+}());
+</script>
+</body>
+</html>

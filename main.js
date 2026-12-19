@@ -151,6 +151,35 @@ function dismissChatNotifications(chatId) {
   for (const notification of set) { try { notification.close(); } catch (_) {} }
   activeNotifications.delete(key);
 }
+let splashWindow = null, splashLast = null;
+// Маленькое окно «Обновление»: text=null закрывает, progress=-1 — без процентов
+function showSplash(text, progress) {
+  if (text === null) {
+    if (splashWindow && !splashWindow.isDestroyed()) splashWindow.destroy();
+    splashWindow = null;
+    return;
+  }
+  const data = { text, progress, dark: nativeTheme.shouldUseDarkColors };
+  if (splashWindow && !splashWindow.isDestroyed()) {
+    if (splashLast === null || splashLast.text !== text || splashLast.progress !== progress) splashWindow.webContents.send("splash:data", data);
+    splashLast = data;
+    return;
+  }
+  splashLast = data;
+  splashWindow = new BrowserWindow({
+    width: 300, height: 150, show: false, frame: false, resizable: false, minimizable: false, maximizable: false,
+    alwaysOnTop: true, center: true, skipTaskbar: false, transparent: true, hasShadow: true, title: "AXML Desktop",
+    icon: path.join(__dirname, "app", "icons", "icon-512.png"),
+    webPreferences: { preload: path.join(__dirname, "splash-preload.js"), contextIsolation: true, nodeIntegration: false, sandbox: true }
+  });
+  splashWindow.on("closed", () => { splashWindow = null; });
+  splashWindow.webContents.once("did-finish-load", () => {
+    if (!splashWindow || splashWindow.isDestroyed()) return;
+    splashWindow.webContents.send("splash:data", splashLast);
+    splashWindow.show();
+  });
+  splashWindow.loadFile(path.join(__dirname, "splash.html")).catch(() => {});
+}
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1180, height: 780, minWidth: 720, minHeight: 520, show: false,
@@ -186,7 +215,7 @@ function createWindow() {
 
 if (hasLock) {
   app.on("second-instance", () => showWindow());
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
     // Локальный renderer обращается к тому же API, что и официальный сайт.
     // Для запросов только к API подставляем разрешённый Origin веб-клиента.
     session.defaultSession.webRequest.onBeforeSendHeaders(
@@ -196,7 +225,14 @@ if (hasLock) {
         callback({ requestHeaders });
       }
     );
-    updater = createUpdater({ send: sendToRenderer, log, quit: () => { quitting = true; app.quit(); } });
+    updater = createUpdater({ send: sendToRenderer, log, splash: showSplash, quit: () => { quitting = true; showSplash(null); app.quit(); } });
+    // Новая версия ставится до открытия окна: короткое окно «Обновление», потом сразу запускается обновлённое приложение.
+    let restarting = false;
+    if (app.isPackaged && !process.argv.includes("--no-update")) {
+      try { restarting = await updater.startupUpdate(); } catch (error) { log("Обновление при запуске: " + error); showSplash(null); }
+    }
+    if (restarting) return;
+    showSplash(null);
     updater.start();
     createTray();
     createWindow();
