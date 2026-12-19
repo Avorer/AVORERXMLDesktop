@@ -1,5 +1,6 @@
 const { app, BrowserWindow, Tray, Menu, Notification, ipcMain, shell, nativeImage, session, clipboard, nativeTheme, screen } = require("electron");
 const path = require("node:path");
+const { createUpdater } = require("./updater");
 
 const APP_ID = "ru.avorerxml.desktop";
 app.setName("AXML Desktop");
@@ -16,6 +17,7 @@ let quitting = false;
 let readyToShow = false;
 let pendingChatId = null;
 const activeNotifications = new Map();
+let updater = null;
 
 function log(message) {
   try {
@@ -93,6 +95,7 @@ function toastOf(event) { return toasts.find(t => !t.win.isDestroyed() && t.win.
 function showMessageNotification(data) {
   const chatId = String(data.chatId);
   const clean = (v, n) => String(v || "").replace(/[\r\n]+/g, " ").trim().slice(0, n);
+  const avatar = typeof data.avatar === "string" && /^data:image\/(jpeg|png);base64,/.test(data.avatar) && data.avatar.length < 60000 ? data.avatar : "";
   const sender = clean(data.sender, 64), chatName = clean(data.chatName, 80), text = clean(data.text, 240);
   const title = chatName || sender || "AXML";
   const body = text ? (chatName && sender ? sender + ": " + text : text) : "Новое сообщение";
@@ -116,7 +119,7 @@ function showMessageNotification(data) {
     win.on("closed", () => { const i = toasts.indexOf(t); if (i >= 0) { clearTimeout(t.timer); toasts.splice(i, 1); layoutToasts(); } });
     win.webContents.once("did-finish-load", () => {
       if (win.isDestroyed()) return;
-      win.webContents.send("toast:data", { title, body, dark: nativeTheme.shouldUseDarkColors });
+      win.webContents.send("toast:data", { title, body, avatar, dark: nativeTheme.shouldUseDarkColors });
       layoutToasts();
       win.showInactive();
       armToast(t);
@@ -193,6 +196,8 @@ if (hasLock) {
         callback({ requestHeaders });
       }
     );
+    updater = createUpdater({ send: sendToRenderer, log, quit: () => { quitting = true; app.quit(); } });
+    updater.start();
     createTray();
     createWindow();
     app.on("activate", () => showWindow());
@@ -209,12 +214,21 @@ ipcMain.on("avorerxml:renderer-message", (event, payload) => {
       const image = nativeImage.createFromDataURL(payload.dataUrl);
       if (!image.isEmpty()) clipboard.writeImage(image);
     } catch (error) { log("Копирование фото: " + error); }
+  } else if (payload.type === "avorerxml-update-state-get" && updater) {
+    updater.publish();
+  } else if (payload.type === "avorerxml-update-check" && updater) {
+    updater.check(true);
+  } else if (payload.type === "avorerxml-update-download" && updater) {
+    updater.download();
+  } else if (payload.type === "avorerxml-update-install" && updater) {
+    updater.install();
   } else if (payload.type === "avorerxml-log" && typeof payload.message === "string") {
     log(payload.message.slice(0, 500));
   }
 });
 app.on("before-quit", () => {
   quitting = true;
+  if (updater) updater.stop();
   for (const set of activeNotifications.values()) for (const notification of set) { try { notification.close(); } catch (_) {} }
   activeNotifications.clear();
   for (const t of toasts.slice()) closeToast(t);

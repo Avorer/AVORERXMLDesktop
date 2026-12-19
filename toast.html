@@ -28,7 +28,11 @@
     for (i = 0; i < title.length; i++) h = (h * 31 + title.charCodeAt(i)) % 997;
     document.documentElement.className = d.dark ? "dark" : "";
     document.getElementById("ava").style.background = colors[h % colors.length];
-    document.getElementById("ava").textContent = (Array.from(title)[0] || "A").toUpperCase();
+    var ava = document.getElementById("ava");
+    ava.textContent = (Array.from(title)[0] || "A").toUpperCase();
+    ava.style.backgroundImage = d.avatar ? "url(" + d.avatar + ")" : "none";
+    ava.style.backgroundSize = "cover";
+    if (d.avatar) ava.textContent = "";
     document.getElementById("title").textContent = title;
     document.getElementById("body").textContent = d.body || "";
     setTimeout(function () { card.className = "show"; }, 10);
